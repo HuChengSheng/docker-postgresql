@@ -1,16 +1,30 @@
-FROM ubuntu:jammy-20230605 AS add-apt-repositories
+FROM ubuntu:noble-20250910 AS add-apt-repositories
+
+RUN tee /etc/apt/sources.list.d/ubuntu.sources <<EOF
+Types: deb
+URIs: https://mirrors.tuna.tsinghua.edu.cn/ubuntu
+Suites: noble noble-updates noble-security
+Components: main restricted universe multiverse
+Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+EOF
 
 RUN apt-get update \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y wget gnupg \
- && wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | apt-key add - \
- && echo 'deb http://apt.postgresql.org/pub/repos/apt/ jammy-pgdg main' >> /etc/apt/sources.list
+ && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+    wget ca-certificates apt-transport-https gnupg2 \
+ && apt-get upgrade -y \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN set -ex && \
+    mkdir -p /etc/apt/keyrings \
+ && wget --quiet -O - https://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ACCC4CF8.asc | gpg --dearmor -o /etc/apt/keyrings/postgres.gpg \
+ && echo 'deb [signed-by=/etc/apt/keyrings/postgres.gpg] https://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list 
 
 FROM ubuntu:jammy-20230605
 
-LABEL maintainer="sameer@damagehead.com"
+LABEL maintainer="admin@hardcodes.cn"
 
 ENV PG_APP_HOME="/etc/docker-postgresql" \
-    PG_VERSION=15 \
+    PG_VERSION=18 \
     PG_USER=postgres \
     PG_HOME=/var/lib/postgresql \
     PG_RUNDIR=/run/postgresql \
@@ -20,9 +34,11 @@ ENV PG_APP_HOME="/etc/docker-postgresql" \
 ENV PG_BINDIR=/usr/lib/postgresql/${PG_VERSION}/bin \
     PG_DATADIR=${PG_HOME}/${PG_VERSION}/main
 
-COPY --from=add-apt-repositories /etc/apt/trusted.gpg /etc/apt/trusted.gpg
+COPY --from=add-apt-repositories /etc/apt/keyrings/*.gpg /etc/apt/keyrings/
 
-COPY --from=add-apt-repositories /etc/apt/sources.list /etc/apt/sources.list
+COPY --from=add-apt-repositories /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/
+
+COPY --from=add-apt-repositories /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources
 
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y acl sudo locales \
