@@ -19,7 +19,7 @@ RUN set -ex && \
  && wget --quiet -O - https://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ACCC4CF8.asc | gpg --dearmor -o /etc/apt/keyrings/postgres.gpg \
  && echo 'deb [signed-by=/etc/apt/keyrings/postgres.gpg] https://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list 
 
-FROM ubuntu:jammy-20230605
+FROM ubuntu:noble-20250910
 
 LABEL maintainer="admin@hardcodes.cn"
 
