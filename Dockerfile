@@ -2,7 +2,7 @@ FROM ubuntu:noble-20250910 AS add-apt-repositories
 
 RUN tee /etc/apt/sources.list.d/ubuntu.sources <<EOF
 Types: deb
-URIs: https://mirrors.tuna.tsinghua.edu.cn/ubuntu
+URIs: http://mirrors.tuna.tsinghua.edu.cn/ubuntu-ports
 Suites: noble noble-updates noble-security
 Components: main restricted universe multiverse
 Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
@@ -17,7 +17,7 @@ RUN apt-get update \
 RUN set -ex && \
     mkdir -p /etc/apt/keyrings \
  && wget --quiet -O - https://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ACCC4CF8.asc | gpg --dearmor -o /etc/apt/keyrings/postgres.gpg \
- && echo 'deb [signed-by=/etc/apt/keyrings/postgres.gpg] https://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list 
+ && echo 'deb [signed-by=/etc/apt/keyrings/postgres.gpg] http://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list 
 
 FROM ubuntu:noble-20250910
 
