@@ -1,80 +1,94 @@
-name: Build and Publish
+name: Build and publish PostgreSQL
 
 on:
   push:
-    branches:
-      - master
     tags:
-      - '*'
+      - '[0-9]*'
+      - 'v[0-9]*'
   pull_request:
-    branches:
-      - master
+    branches: [master]
   workflow_dispatch:
-    branches:
-      - master
-
+    inputs:
+      mirror_tag:
+        description: Copy an existing Docker Hub version to GHCR
+        required: true
+        type: string
 
 jobs:
-  build-and-push-docker-image:
-    name: Build and Push Docker Image
+  build:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
-      - name: Read image version
+      - name: Read and check the PostgreSQL version
         id: version
-        run: echo "tag=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(cat VERSION)
+          if [[ "$GITHUB_EVENT_NAME" == push && "${GITHUB_REF_NAME#v}" != "$version" ]]; then
+            echo "::error::Git tag $GITHUB_REF_NAME does not match VERSION ($version)"
+            exit 1
+          fi
+          echo "tag=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Docker meta
-        id: meta
-        uses: docker/metadata-action@v3
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
         with:
-          images: |
-            huchengsheng/postgresql
-            quay.io/huchengsheng/postgresql
-            ghcr.io/${{ github.repository_owner }}/postgresql
-          tags: |
-            type=raw,value=${{ steps.version.outputs.tag }}
-            type=match,pattern=\d+
-            type=match,pattern=(.*)
-            latest
-
-      - name: Set up Docker Buildx
-        id: buildx
-        uses: docker/setup-buildx-action@v2
-
-      - name: Login to DockerHub
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v2
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          username: huchengsheng
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Login to Github Packages
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v2
+      - name: Log in to GHCR
+        if: github.event_name == 'push'
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Login to Quay.io
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v2
+      - uses: docker/setup-qemu-action@v4
         with:
-          registry: quay.io
-          username: ${{ secrets.QUAY_USERNAME }}
-          password: ${{ secrets.QUAY_TOKEN }}
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
 
-      - name: Build image and push to container registries
-        uses: docker/build-push-action@v4
+      - name: Build both platforms and publish version tags
+        uses: docker/build-push-action@v7
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            docker.io/huchengsheng/postgresql:${{ steps.version.outputs.tag }}
+            ghcr.io/huchengsheng/postgresql:${{ steps.version.outputs.tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.tag }}
 
-      - name: Image digest
-        run: echo ${{ steps.docker_build.outputs.digest }}
+  mirror:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Copy the published image index and all platforms
+        env:
+          TAG: ${{ inputs.mirror_tag }}
+        run: |
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+$ ]]
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          skopeo copy --all --preserve-digests \
+            "docker://docker.io/huchengsheng/postgresql:$TAG" \
+            "docker://ghcr.io/huchengsheng/postgresql:$TAG"

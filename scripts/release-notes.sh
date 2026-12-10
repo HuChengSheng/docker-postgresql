@@ -28,7 +28,7 @@ ${NOTABLE_CHANGES}
 ## Docker Images for huchengsheng/postgresql:${RELEASE}
 
 - [docker.io](https://hub.docker.com/r/huchengsheng/postgresql/tags)
-- [quay.io](https://quay.io/repository/huchengsheng/postgresql?tag=${RELEASE}&tab=tags)
+- [GitHub Container Registry](https://github.com/users/HuChengSheng/packages/container/package/postgresql)
 
 ## Installation
 

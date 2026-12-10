@@ -54,6 +54,10 @@ If the above recommendations do not help then [report your issue](../../issues/n
 
 ## Installation
 
+Published version tags are available from Docker Hub as `huchengsheng/postgresql` and from GitHub Container Registry as `ghcr.io/huchengsheng/postgresql`. Both registries use the same tag for Linux AMD64 and ARM64.
+
+For maintainers, configure the repository Actions secret `DOCKERHUB_TOKEN` with a Docker Hub write token for `huchengsheng`. To publish a new PostgreSQL version, update and commit `VERSION`, then push a matching Git tag (for example `18.8` or `v18.8` for version 18.8). GitHub Actions builds both platforms and pushes the version tag to both registries. The manual workflow copies an existing Docker Hub release to GHCR.
+
 Build the PostgreSQL 18.7 image from this checkout.
 
 ```bash
