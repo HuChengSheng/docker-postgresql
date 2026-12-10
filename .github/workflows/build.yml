@@ -18,6 +18,9 @@ jobs:
   build:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.tag }}
+      digest: ${{ steps.image.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -55,6 +58,7 @@ jobs:
       - uses: docker/setup-buildx-action@v4
 
       - name: Build both platforms and publish version tags
+        id: image
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -67,6 +71,34 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ steps.version.outputs.tag }}
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create release for the published tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          cat > notes.md <<EOF
+          PostgreSQL $VERSION，支持 Linux AMD64 和 ARM64。数据卷挂载在 \`/var/lib/postgresql\`。
+
+          \`\`\`sh
+          docker pull huchengsheng/postgresql:$VERSION
+          docker pull ghcr.io/huchengsheng/postgresql:$VERSION
+          \`\`\`
+
+          多架构镜像摘要为 \`$DIGEST\`。[部署说明](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/DOCKERHUB.md)
+          EOF
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "PostgreSQL $VERSION" --notes-file notes.md
+          fi
 
   mirror:
     if: github.event_name == 'workflow_dispatch'

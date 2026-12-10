@@ -1,4 +1,16 @@
-# huchengsheng/postgresql:18.7
+# PostgreSQL for AMD64 and ARM64
+
+Run PostgreSQL 18.7 on Ubuntu 24.04 with a persistent data volume and streaming replication. Docker selects the matching Linux image for an AMD64 or ARM64 host. Mount your volume at `/var/lib/postgresql` to keep the cluster when you recreate the container.
+
+```sh
+docker pull huchengsheng/postgresql:18.7
+# Or pull the same image from GitHub Container Registry
+docker pull ghcr.io/huchengsheng/postgresql:18.7
+```
+
+[Quick start](#quickstart) · [18.7 release notes](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [Docker Hub](https://hub.docker.com/r/huchengsheng/postgresql) · [GitHub Packages](https://github.com/users/HuChengSheng/packages/container/package/postgresql)
+
+## Contents
 
 - [Introduction](#introduction)
   - [Contributing](#contributing)
@@ -56,7 +68,7 @@ If the above recommendations do not help then [report your issue](../../issues/n
 
 Published version tags are available from Docker Hub as `huchengsheng/postgresql` and from GitHub Container Registry as `ghcr.io/huchengsheng/postgresql`. Both registries use the same tag for Linux AMD64 and ARM64.
 
-For maintainers, configure the repository Actions secret `DOCKERHUB_TOKEN` with a Docker Hub write token for `huchengsheng`. To publish a new PostgreSQL version, update and commit `VERSION`, then push a matching Git tag (for example `18.8` or `v18.8` for version 18.8). GitHub Actions builds both platforms and pushes the version tag to both registries. The manual workflow copies an existing Docker Hub release to GHCR.
+For maintainers, configure the repository Actions secret `DOCKERHUB_TOKEN` with a Docker Hub write token for `huchengsheng`. To publish a new PostgreSQL version, update and commit `VERSION`, then push a matching Git tag (for example `18.8` or `v18.8` for version 18.8). GitHub Actions builds both platforms, pushes the version tag to both registries, and creates a GitHub Release with pull commands and the image digest. The manual workflow copies an existing Docker Hub release to GHCR.
 
 Build the PostgreSQL 18.7 image from this checkout.
 
