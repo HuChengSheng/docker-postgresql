@@ -1,25 +1,4 @@
-FROM ubuntu:noble-20261120.1  AS add-apt-repositories
-
-RUN tee /etc/apt/sources.list.d/ubuntu.sources <<EOF
-Types: deb
-URIs: http://mirrors.tuna.tsinghua.edu.cn/ubuntu-ports
-Suites: noble noble-updates noble-security
-Components: main restricted universe multiverse
-Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-EOF
-
-RUN apt-get update \
- && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
-    wget ca-certificates apt-transport-https gnupg2 \
- && apt-get upgrade -y \
- && rm -rf /var/lib/apt/lists/*
-
-RUN set -ex && \
-    mkdir -p /etc/apt/keyrings \
- && wget --quiet -O - https://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ACCC4CF8.asc | gpg --dearmor -o /etc/apt/keyrings/postgres.gpg \
- && echo 'deb [signed-by=/etc/apt/keyrings/postgres.gpg] http://mirrors.tuna.tsinghua.edu.cn/postgresql/repos/apt/ noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list 
-
-FROM ubuntu:noble-20250910
+FROM ubuntu:noble-20261120.1
 
 LABEL maintainer="admin@hardcodes.cn"
 
@@ -34,32 +13,30 @@ ENV PG_APP_HOME="/etc/docker-postgresql" \
 ENV PG_BINDIR=/usr/lib/postgresql/${PG_VERSION}/bin \
     PG_DATADIR=${PG_HOME}/${PG_VERSION}/main
 
-COPY --from=add-apt-repositories /etc/apt/keyrings/*.gpg /etc/apt/keyrings/
-
-COPY --from=add-apt-repositories /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/
-
-COPY --from=add-apt-repositories /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources
-
+COPY VERSION ${PG_APP_HOME}/VERSION
 RUN apt-get update \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y acl sudo locales \
-      postgresql-${PG_VERSION} postgresql-client-${PG_VERSION} postgresql-contrib-${PG_VERSION} \
+ && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+      acl sudo locales ca-certificates wget \
+ && wget -O /etc/apt/keyrings/postgres.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+ && echo 'deb [signed-by=/etc/apt/keyrings/postgres.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' > /etc/apt/sources.list.d/pgdg.list \
+ && apt-get update \
+ && release="$(tr -d '\r\n' < "${PG_APP_HOME}/VERSION")" \
+ && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y postgresql-common \
+ && echo 'create_main_cluster = false' >> /etc/postgresql-common/createcluster.conf \
+ && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+      "postgresql-${PG_VERSION}=${release}-*" "postgresql-client-${PG_VERSION}=${release}-*" \
+ && "${PG_BINDIR}/postgres" --version | grep -F "PostgreSQL) ${release} " \
  && update-locale LANG=C.UTF-8 LC_MESSAGES=POSIX \
  && locale-gen en_US.UTF-8 \
- && DEBIAN_FRONTEND=noninteractive dpkg-reconfigure locales \
- && ln -sf ${PG_DATADIR}/postgresql.conf /etc/postgresql/${PG_VERSION}/main/postgresql.conf \
- && ln -sf ${PG_DATADIR}/pg_hba.conf /etc/postgresql/${PG_VERSION}/main/pg_hba.conf \
- && ln -sf ${PG_DATADIR}/pg_ident.conf /etc/postgresql/${PG_VERSION}/main/pg_ident.conf \
- && rm -rf ${PG_HOME} \
+ && mkdir -p /etc/postgresql/${PG_VERSION}/main \
+ && ln -s ${PG_DATADIR}/postgresql.conf /etc/postgresql/${PG_VERSION}/main/postgresql.conf \
+ && ln -s ${PG_DATADIR}/pg_hba.conf /etc/postgresql/${PG_VERSION}/main/pg_hba.conf \
+ && ln -s ${PG_DATADIR}/pg_ident.conf /etc/postgresql/${PG_VERSION}/main/pg_ident.conf \
  && rm -rf /var/lib/apt/lists/*
 
 COPY runtime/ ${PG_APP_HOME}/
-
-COPY entrypoint.sh /sbin/entrypoint.sh
-
-RUN chmod 755 /sbin/entrypoint.sh
+COPY --chmod=755 entrypoint.sh /sbin/entrypoint.sh
 
 EXPOSE 5432/tcp
-
 WORKDIR ${PG_HOME}
-
 ENTRYPOINT ["/sbin/entrypoint.sh"]

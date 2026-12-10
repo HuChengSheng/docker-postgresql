@@ -23,15 +23,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
+      - name: Read image version
+        id: version
+        run: echo "tag=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
       - name: Docker meta
         id: meta
         uses: docker/metadata-action@v3
         with:
           images: |
-            sameersbn/postgresql
-            quay.io/sameersbn/postgresql
-            ghcr.io/sameersbn/postgresql
+            hcs/postgresql
+            quay.io/hcs/postgresql
+            ghcr.io/${{ github.repository_owner }}/postgresql
           tags: |
+            type=raw,value=${{ steps.version.outputs.tag }}
             type=match,pattern=\d+
             type=match,pattern=(.*)
             latest

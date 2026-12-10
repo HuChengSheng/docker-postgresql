@@ -1,12 +1,10 @@
 #!/bin/bash
 set -e
-shopt -s extglob
 source ${PG_APP_HOME}/env-defaults
 
 PG_CONF=${PG_DATADIR}/postgresql.conf
 PG_HBA_CONF=${PG_DATADIR}/pg_hba.conf
 PG_IDENT_CONF=${PG_DATADIR}/pg_ident.conf
-PG_RECOVERY_CONF=${PG_DATADIR}/recovery.conf
 
 ## Execute command as PG_USER
 exec_as_postgres() {
@@ -29,8 +27,8 @@ create_datadir() {
   echo "Initializing datadir..."
   mkdir -p ${PG_HOME}
   if [[ -d ${PG_DATADIR} ]]; then
-    find ${PG_DATADIR} -type f | xargs chmod 0600
-    find ${PG_DATADIR} -type d | xargs chmod 0700
+    find "${PG_DATADIR}" -type f -exec chmod 0600 {} +
+    find "${PG_DATADIR}" -type d -exec chmod 0700 {} +
   fi
   chown -R ${PG_USER}:${PG_USER} ${PG_HOME}
 }
@@ -53,8 +51,8 @@ create_logdir() {
 
 create_rundir() {
   echo "Initializing rundir..."
-  mkdir -p ${PG_RUNDIR} ${PG_RUNDIR}/${PG_VERSION}-main.pg_stat_tmp
-  chmod -R 0755 ${PG_RUNDIR}
+  mkdir -p ${PG_RUNDIR}
+  chmod 0755 ${PG_RUNDIR}
   chmod g+s ${PG_RUNDIR}
   chown -R ${PG_USER}:${PG_USER} ${PG_RUNDIR}
 }
@@ -72,22 +70,6 @@ set_postgresql_param() {
       fi
       value="$(echo "${value}" | sed 's|[&]|\\&|g')"
       exec_as_postgres sed -i "s|^[#]*[ ]*${key} = .*|${key} = '${value}'|" ${PG_CONF}
-    fi
-  fi
-}
-
-set_recovery_param() {
-  local key=${1}
-  local value=${2}
-  local hide=${3}
-  if [[ -n ${value} ]]; then
-    local current=$(exec_as_postgres sed -n -e "s/^\(.*\)\(${key}=\)\([^ ']*\)\(.*\)$/\3/p" ${PG_RECOVERY_CONF})
-    if [[ "${current}" != "${value}" ]]; then
-      case ${hide} in
-        true)  echo "‣ Setting primary_conninfo parameter: ${key}" ;;
-        *) echo "‣ Setting primary_conninfo parameter: ${key} = '${value}'" ;;
-      esac
-      exec_as_postgres sed -i "s|${key}=[^ ']*|${key}=${value}|" ${PG_RECOVERY_CONF}
     fi
   fi
 }
@@ -123,16 +105,19 @@ configure_hot_standby() {
     slave|snapshot|backup) ;;
     *)
       echo "Configuring hot standby..."
-      set_postgresql_param "wal_level" "hot_standby"
+      set_postgresql_param "wal_level" "replica"
       set_postgresql_param "max_wal_senders" "16"
-      set_postgresql_param "checkpoint_segments" "8"
-      set_postgresql_param "wal_keep_segments" "32"
+      set_postgresql_param "wal_keep_size" "512MB"
       set_postgresql_param "hot_standby" "on"
       ;;
   esac
 }
 
 initialize_database() {
+  if [[ -e ${PG_HOME}/${PG_VERSION}.upgrade-in-progress ]]; then
+    echo "Previous pg_upgrade did not finish. Inspect its logs and restore the backup before retrying." >&2
+    return 1
+  fi
   if [[ ! -f ${PG_DATADIR}/PG_VERSION ]]; then
     case ${REPLICATION_MODE} in
       slave|snapshot|backup)
@@ -168,17 +153,17 @@ initialize_database() {
         case ${REPLICATION_MODE} in
           slave)
             echo "Replicating initial data from $REPLICATION_HOST..."
-            exec_as_postgres PGPASSWORD=$REPLICATION_PASS ${PG_BINDIR}/pg_basebackup -D ${PG_DATADIR} \
+            exec_as_postgres "PGPASSWORD=$REPLICATION_PASS" "PGSSLMODE=$REPLICATION_SSLMODE" ${PG_BINDIR}/pg_basebackup -D ${PG_DATADIR} \
               -h ${REPLICATION_HOST} -p ${REPLICATION_PORT} -U ${REPLICATION_USER} -X stream -w >/dev/null
             ;;
           snapshot)
             echo "Generating a snapshot data on $REPLICATION_HOST..."
-            exec_as_postgres PGPASSWORD=$REPLICATION_PASS ${PG_BINDIR}/pg_basebackup -D ${PG_DATADIR} \
+            exec_as_postgres "PGPASSWORD=$REPLICATION_PASS" "PGSSLMODE=$REPLICATION_SSLMODE" ${PG_BINDIR}/pg_basebackup -D ${PG_DATADIR} \
               -h ${REPLICATION_HOST} -p ${REPLICATION_PORT} -U ${REPLICATION_USER} -X fetch -w >/dev/null
             ;;
           backup)
             echo "Backing up data on $REPLICATION_HOST..."
-            exec_as_postgres PGPASSWORD=$REPLICATION_PASS ${PG_BINDIR}/pg_basebackup -D ${PG_DATADIR} \
+            exec_as_postgres "PGPASSWORD=$REPLICATION_PASS" "PGSSLMODE=$REPLICATION_SSLMODE" ${PG_BINDIR}/pg_basebackup -D ${PG_DATADIR} \
               -h ${REPLICATION_HOST} -p ${REPLICATION_PORT} -U ${REPLICATION_USER} -X fetch -w >/dev/null
             exit 0
             ;;
@@ -186,26 +171,33 @@ initialize_database() {
         ;;
       *)
         echo "Initializing database..."
-        PG_OLD_VERSION=$(find ${PG_HOME}/+([0-9])?(.[0-9])/main -maxdepth 1 -name PG_VERSION 2>/dev/null | grep -v $PG_VERSION | sort -r | head -n1 | cut -d'/' -f5)
-        if [[ -n ${PG_OLD_VERSION} ]]; then
-          echo "‣ Migrating PostgreSQL ${PG_OLD_VERSION} data to ${PG_VERSION}..."
-
-          # protect the existing data from being altered by apt-get
-          mv ${PG_HOME}/${PG_OLD_VERSION} ${PG_HOME}/${PG_OLD_VERSION}.migrating
-
-          echo "‣ Installing PostgreSQL ${PG_OLD_VERSION}..."
-          if ! ( apt-get update &&  DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql-${PG_OLD_VERSION} postgresql-client-${PG_OLD_VERSION} ) >/dev/null; then
-            echo "ERROR! Failed to install PostgreSQL ${PG_OLD_VERSION}. Exiting..."
-            # first move the old data back
-            rm -rf ${PG_HOME}/${PG_OLD_VERSION}
-            mv ${PG_HOME}/${PG_OLD_VERSION}.migrating ${PG_HOME}/${PG_OLD_VERSION}
-            exit 1
+        local old_cluster version checksum_version
+        local initdb_options=()
+        PG_OLD_VERSION=
+        for old_cluster in "${PG_HOME}"/*/main/PG_VERSION; do
+          [[ -f ${old_cluster} ]] || continue
+          version=$(<"${old_cluster}")
+          if [[ ${old_cluster} != "${PG_HOME}/${version}/main/PG_VERSION" || ! ${version} =~ ^[0-9]+([.][0-9]+)?$ || ${version%%.*} -ge ${PG_VERSION} ]]; then
+            echo "Unexpected source cluster at ${old_cluster}. Check the mounted volume." >&2
+            return 1
           fi
-          rm -rf /var/lib/apt/lists/*
-
-          # we're ready to migrate, move back the old data and remove the trap
-          rm -rf ${PG_HOME}/${PG_OLD_VERSION}
-          mv ${PG_HOME}/${PG_OLD_VERSION}.migrating ${PG_HOME}/${PG_OLD_VERSION}
+          if [[ -z ${PG_OLD_VERSION} ]] || dpkg --compare-versions "${version}" gt "${PG_OLD_VERSION}"; then
+            PG_OLD_VERSION=${version}
+          fi
+        done
+        if [[ -n ${PG_OLD_VERSION} ]]; then
+          echo "‣ Installing PostgreSQL ${PG_OLD_VERSION} for pg_upgrade..."
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y "postgresql-${PG_OLD_VERSION}" "postgresql-client-${PG_OLD_VERSION}"
+          PG_OLD_BINDIR=/usr/lib/postgresql/${PG_OLD_VERSION}/bin
+          PG_OLD_DATADIR=${PG_HOME}/${PG_OLD_VERSION}/main
+          checksum_version=$(LC_ALL=C "${PG_OLD_BINDIR}/pg_controldata" "${PG_OLD_DATADIR}" | awk '/^Data page checksum version:/ {print $NF}')
+          case ${checksum_version} in
+            0) initdb_options+=(--no-data-checksums) ;;
+            1) ;;
+            *) echo "Cannot determine source data checksum setting." >&2; return 1 ;;
+          esac
+          touch "${PG_HOME}/${PG_VERSION}.upgrade-in-progress"
         fi
 
         if [[ -n $PG_PASSWORD ]]; then
@@ -213,11 +205,9 @@ initialize_database() {
         fi
 
         exec_as_postgres ${PG_BINDIR}/initdb --pgdata=${PG_DATADIR} \
-          --username=${PG_USER} --encoding=unicode --auth=trust ${PG_PASSWORD:+--pwfile=/tmp/pwfile} >/dev/null
+          "${initdb_options[@]}" --username=${PG_USER} --encoding=unicode --auth=trust ${PG_PASSWORD:+--pwfile=/tmp/pwfile} >/dev/null
 
         if [[ -n ${PG_OLD_VERSION} ]]; then
-          PG_OLD_BINDIR=/usr/lib/postgresql/${PG_OLD_VERSION}/bin
-          PG_OLD_DATADIR=${PG_HOME}/${PG_OLD_VERSION}/main
           PG_OLD_CONF=${PG_OLD_DATADIR}/postgresql.conf
           PG_OLD_HBA_CONF=${PG_OLD_DATADIR}/pg_hba.conf
           PG_OLD_IDENT_CONF=${PG_OLD_DATADIR}/pg_ident.conf
@@ -228,6 +218,7 @@ initialize_database() {
             -d ${PG_OLD_DATADIR} -D ${PG_DATADIR} \
             -o "-c config_file=${PG_OLD_CONF} --hba_file=${PG_OLD_HBA_CONF} --ident_file=${PG_OLD_IDENT_CONF}" \
             -O "-c config_file=${PG_CONF} --hba_file=${PG_HBA_CONF} --ident_file=${PG_IDENT_CONF}"
+          rm "${PG_HOME}/${PG_VERSION}.upgrade-in-progress"
           echo
         fi
         ;;
@@ -266,22 +257,22 @@ set_resolvconf_perms() {
 configure_recovery() {
   if [[ ${REPLICATION_MODE} == slave ]]; then
     echo "Configuring recovery..."
-    if [[ ! -f ${PG_RECOVERY_CONF} ]]; then
-      # initialize recovery.conf on the firstrun (slave only)
-      exec_as_postgres touch ${PG_RECOVERY_CONF}
-      ( echo "standby_mode = 'on'";
-        echo "primary_conninfo = 'host=${REPLICATION_HOST} port=${REPLICATION_PORT} user=${REPLICATION_USER} password=${REPLICATION_PASS} sslmode=${REPLICATION_SSLMODE}'";
-      ) > ${PG_RECOVERY_CONF}
-    else
-      set_recovery_param "host"      "${REPLICATION_HOST}"
-      set_recovery_param "port"      "${REPLICATION_PORT}"
-      set_recovery_param "user"      "${REPLICATION_USER}"
-      set_recovery_param "password"  "${REPLICATION_PASS}"    "true"
-      set_recovery_param "sslmode"   "${REPLICATION_SSLMODE}"
-    fi
+    # Keep credentials out of the data volume and preserve the standby's local port.
+    export PGSERVICEFILE="${PG_RUNDIR}/replication.service"
+    local value
+    for value in "${REPLICATION_HOST}" "${REPLICATION_PORT}" "${REPLICATION_USER}" "${REPLICATION_PASS}" "${REPLICATION_SSLMODE}"; do
+      if [[ -z ${value} || ${value} == *$'\n'* || ${value} == *$'\r'* ]]; then
+        echo "Replication connection settings must be non-empty, single-line values." >&2
+        return 1
+      fi
+    done
+    printf '%s\n' '[upstream]' "host=${REPLICATION_HOST}" "port=${REPLICATION_PORT}" \
+      "user=${REPLICATION_USER}" "password=${REPLICATION_PASS}" "sslmode=${REPLICATION_SSLMODE}" |
+      exec_as_postgres bash -c 'umask 077; cat > "$1"' _ "${PGSERVICEFILE}"
+    set_postgresql_param "primary_conninfo" "service=upstream"
+    exec_as_postgres touch "${PG_DATADIR}/standby.signal"
   else
-    # recovery.conf can only exist on a slave node, its existence otherwise causes problems
-    rm -rf ${PG_RECOVERY_CONF}
+    rm -f "${PG_DATADIR}/standby.signal"
   fi
 }
 
@@ -374,6 +365,11 @@ configure_postgresql() {
   initialize_database
   configure_recovery
   configure_ssl
+
+  if [[ ${REPLICATION_MODE} == slave ]]; then
+    set_postgresql_param "listen_addresses" "*" quiet
+    return
+  fi
 
   # start postgres server internally for the creation of users and databases
   rm -rf ${PG_DATADIR}/postmaster.pid

@@ -25,10 +25,10 @@ fi
 cat <<EOF
 ${NOTABLE_CHANGES}
 
-## Docker Images for sameersbn/postgresql:${RELEASE}
+## Docker Images for hcs/postgresql:${RELEASE}
 
-- [docker.io](https://hub.docker.com/r/sameersbn/postgresql/tags)
-- [quay.io](https://quay.io/repository/sameersbn/postgresql?tag=${RELEASE}&tab=tags)
+- [docker.io](https://hub.docker.com/r/hcs/postgresql/tags)
+- [quay.io](https://quay.io/repository/hcs/postgresql?tag=${RELEASE}&tab=tags)
 
 ## Installation
 
