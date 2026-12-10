@@ -25,10 +25,10 @@ fi
 cat <<EOF
 ${NOTABLE_CHANGES}
 
-## Docker Images for hcs/postgresql:${RELEASE}
+## Docker Images for huchengsheng/postgresql:${RELEASE}
 
-- [docker.io](https://hub.docker.com/r/hcs/postgresql/tags)
-- [quay.io](https://quay.io/repository/hcs/postgresql?tag=${RELEASE}&tab=tags)
+- [docker.io](https://hub.docker.com/r/huchengsheng/postgresql/tags)
+- [quay.io](https://quay.io/repository/huchengsheng/postgresql?tag=${RELEASE}&tab=tags)
 
 ## Installation
 

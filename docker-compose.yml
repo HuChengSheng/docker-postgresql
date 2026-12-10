@@ -2,7 +2,7 @@ services:
   postgresql:
     build: .
     restart: always
-    image: hcs/postgresql:18.7
+    image: huchengsheng/postgresql:18.7
     ports:
       - "5432:5432"
     environment:

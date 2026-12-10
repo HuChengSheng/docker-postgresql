@@ -1,4 +1,4 @@
-IMAGE := hcs/postgresql
+IMAGE := huchengsheng/postgresql
 VERSION := $(strip $(file <VERSION))
 
 .PHONY: all build release

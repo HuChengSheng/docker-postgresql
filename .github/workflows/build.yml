@@ -32,8 +32,8 @@ jobs:
         uses: docker/metadata-action@v3
         with:
           images: |
-            hcs/postgresql
-            quay.io/hcs/postgresql
+            huchengsheng/postgresql
+            quay.io/huchengsheng/postgresql
             ghcr.io/${{ github.repository_owner }}/postgresql
           tags: |
             type=raw,value=${{ steps.version.outputs.tag }}
