@@ -1,4 +1,4 @@
-FROM ubuntu:noble-20250910 AS add-apt-repositories
+FROM ubuntu:noble-20261120.1  AS add-apt-repositories
 
 RUN tee /etc/apt/sources.list.d/ubuntu.sources <<EOF
 Types: deb
