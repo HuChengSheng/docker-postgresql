@@ -24,7 +24,7 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=localhost \
   -keyout "$certs/server.key" -out "$certs/server.crt" 2>/dev/null
 ready() {
   for ((n=0; n<120; n++)); do
-    if docker exec "$1" sh -ec 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres -q' 2>/dev/null; then return; fi
+    if docker exec "$1" sh -ec 'test "$(head -n 1 "$PG_DATADIR/postmaster.pid")" = 1 && pg_isready -U postgres -q' 2>/dev/null; then return; fi
     if [[ $(docker inspect -f '{{.State.Running}}' "$1") != true ]]; then break; fi
     sleep 1
   done
@@ -35,16 +35,21 @@ sql() { docker exec "$1" psql -X -v ON_ERROR_STOP=1 -U postgres -d verify -Atqc 
 docker create --name "$primary" --network "$id" -v "$id-data:/var/lib/postgresql" \
   -e PG_SSL=on -e USERMAP_UID=2001 -e USERMAP_GID=2001 \
   -e DB_USER=owner1 -e DB_PASS=localtest -e DB_NAME=verify -e DB_EXTENSION=unaccent,pg_trgm \
-  -e REPLICATION_USER=stream -e REPLICATION_PASS=localreplica "$image" -c checkpoint_timeout=30s >/dev/null
+  -e REPLICATION_USER=stream -e REPLICATION_PASS=localreplica "$image" -c checkpoint_timeout=30s -c "cluster_name=maintenance test" >/dev/null
 docker cp "$certs" "$primary:/etc/postgresql/certs"
 docker start "$primary" >/dev/null
 ready "$primary"
 sql "$primary" 'SELECT version()'
+[[ $(sql "$primary" 'SHOW cluster_name') == 'maintenance test' ]]
 [[ $(sql "$primary" 'SHOW server_version') == "$version "* ]]
 [[ $(sql "$primary" "SELECT count(*) FROM pg_extension WHERE extname in ('unaccent','pg_trgm')") == 2 ]]
 [[ $(docker exec "$primary" id -u postgres) == 2001 ]]
 [[ $(docker exec "$primary" id -g postgres) == 2001 ]]
-[[ $(docker exec -e PGPASSWORD=localtest -e PGSSLMODE=require "$primary" psql -h 127.0.0.1 -U owner1 -d verify -Atqc 'select ssl from pg_stat_ssl where pid=pg_backend_pid()') == t ]]
+[[ $(docker exec -e PGPASSWORD=localtest -e PGSSLMODE=require "$primary" psql -h "$primary" -U owner1 -d verify -Atqc 'select ssl from pg_stat_ssl where pid=pg_backend_pid()') == t ]]
+if docker exec -e PGPASSWORD=invalid -e PGSSLMODE=require "$primary" psql -h "$primary" -U owner1 -d verify -Atqc 'select 1' >/dev/null 2>&1; then
+  echo 'Invalid password accepted' >&2
+  exit 1
+fi
 sql "$primary" 'CREATE TABLE probe(i int); INSERT INTO probe VALUES (41)'
 docker restart -t 60 "$primary" >/dev/null
 ready "$primary"

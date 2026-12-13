@@ -24,9 +24,15 @@ To connect from the Docker host, supply `-p 127.0.0.1:5432:5432` when creating t
 | `DB_EXTENSION` | Enable comma-separated extensions in those databases, for example `unaccent`. |
 | `PG_PASSWORD` | Set the password for the `postgres` superuser when initializing a new cluster. |
 
-The project README also includes examples for streaming replication, snapshots, and backups. [Source and configuration guide](https://github.com/HuChengSheng/docker-postgresql)
+The project README also includes examples for streaming replication, snapshots, and backups. [Source and configuration guide](https://github.com/HuChengSheng/docker-postgresql/tree/18)
+
+## Server options
+
+Pass each server option as a separate argument. Quote values containing spaces, for example `-c "cluster_name=maintenance test"`. With no command, the optional `EXTRA_ARGS` environment variable accepts whitespace-separated options such as `-c log_connections=on`. It defaults to empty and does not interpret shell quotes.
 
 ## Upgrade safety
+
+Keep `composite_type_mismatch=error`. The other modes weaken checks for incompatible composite values. Review the [release notes](https://www.postgresql.org/docs/18/release-18-7.html) for affected indexes and C extensions before resuming writes.
 
 Mount the **parent** volume at `/var/lib/postgresql`. A patch update reuses `18/main`. A missing target with an older cluster can start `pg_upgrade`. Stop all writers, verify a backup by restoring it separately, and rehearse major upgrades on a copy. The entrypoint installs the old PGDG server and client and matches the old checksum setting. Provide compatible extensions for both versions. Review custom configuration and authentication rules separately. Never copy old configuration files over the new defaults wholesale.
 
