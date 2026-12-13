@@ -68,7 +68,16 @@ If the above recommendations do not help then [report your issue](../../issues/n
 
 Published version tags are available from Docker Hub as `huchengsheng/postgresql` and from GitHub Container Registry as `ghcr.io/huchengsheng/postgresql`. Both registries use the same tag for Linux AMD64 and ARM64.
 
-For maintainers, configure the repository Actions secret `DOCKERHUB_TOKEN` with a Docker Hub write token for `huchengsheng`. To publish a new PostgreSQL version, update and commit `VERSION`, then push a matching Git tag (for example `18.8` or `v18.8` for version 18.8). GitHub Actions builds both platforms, pushes the version tag to both registries, and creates a GitHub Release with pull commands and the image digest. The manual workflow copies an existing Docker Hub release to GHCR.
+Before tagging, compare the official release with the previous patch, review the Docker integration report, and run both tests on AMD64 and ARM64. Use an isolated Docker daemon with PGDG access. The upgrade test installs the preceding major in a disposable volume. It never needs an existing database volume.
+
+```sh
+image=huchengsheng/postgresql:18.7
+docker build -t "$image" .
+bash scripts/integration.sh "$image"
+bash scripts/upgrade.sh "$image"
+```
+
+Only push a matching version tag after all checks and restore rehearsals pass. The release workflow uses `DOCKERHUB_TOKEN` to publish to Docker Hub and mirrors the version on GHCR.
 
 Build the PostgreSQL 18.7 image from this checkout.
 
@@ -311,6 +320,8 @@ Once the backup is generated, the container will exit and the backup of the mast
 
 ## Command-line arguments
 
+Pass each server option as a separate argument. Quote values containing spaces, for example `-c "cluster_name=maintenance test"`. With no command, the optional `EXTRA_ARGS` environment variable accepts whitespace-separated options such as `-c log_connections=on`. It defaults to empty and does not interpret shell quotes.
+
 You can customize the launch command of PostgreSQL server by specifying arguments for `postgres` on the `docker run` command. For example the following command enables connection logging:
 
 ```bash
@@ -355,7 +366,15 @@ docker run --name postgresql -itd --restart always \
 
 ## Upgrading
 
-Back up the volume before upgrading. When upgrading from an earlier 18.x release, reuse the same volume. For a major upgrade, the entrypoint installs the old server binaries and runs `pg_upgrade`. Check extension compatibility first. See the [18.7 migration notes](https://www.postgresql.org/docs/18/release-18-7.html) for affected indexes and incremental backups.
+Keep `composite_type_mismatch=error`. The other modes weaken checks for incompatible composite values. Review the [release notes](https://www.postgresql.org/docs/18/release-18-7.html) for affected indexes and C extensions before resuming writes.
+
+Mount the **parent** volume at `/var/lib/postgresql`. A patch update reuses `18/main`. A missing target with an older cluster can start `pg_upgrade`. Stop all writers, verify a backup by restoring it separately, and rehearse major upgrades on a copy. The entrypoint installs the old PGDG server and client and matches the old checksum setting. Provide compatible extensions for both versions. Review custom configuration and authentication rules separately. Never copy old configuration files over the new defaults wholesale.
+
+If startup reports an unexpected version, an incomplete directory or `18.upgrade-in-progress`, stop retries. Preserve both directories and logs, check the mount and restore the verified backup to a clean volume before retrying. Never delete the marker to force startup.
+
+Review the [18.7 migration notes](https://www.postgresql.org/docs/18/release-18-7.html) for affected indexes requiring `REINDEX` and guidance on rebuilding C extensions. Start a new full backup after updating. Older incremental backups may be corrupt.
+
+For a same-major patch only, follow these steps.
 
   1. Build the updated Docker image:
 
@@ -390,3 +409,16 @@ For debugging and maintenance purposes you may want access the containers shell.
 ```bash
 docker exec -it postgresql bash
 ```
+
+## Test a local build
+
+Use a disposable Docker host with network access to PGDG. The tests provision isolated volumes and reinstall the preceding major for the migration rehearsal. Run on both Linux AMD64 and ARM64.
+
+```sh
+docker build -t local/postgresql:18.7 .
+bash scripts/test-volume.sh
+bash scripts/integration.sh local/postgresql:18.7
+bash scripts/upgrade.sh local/postgresql:18.7
+```
+
+The integration test checks TLS, authentication, restart, streaming replay, a snapshot and a physical restore. The migration test checks the interrupted-upgrade guard, a row, an extension and the checksum setting. Test production extensions and tablespaces on a separate restored copy.

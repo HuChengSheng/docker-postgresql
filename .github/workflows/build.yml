@@ -5,18 +5,9 @@ on:
     tags:
       - '[0-9]*'
       - 'v[0-9]*'
-  pull_request:
-    branches: [master, '15', '16', '17', '18', '19']
-  workflow_dispatch:
-    inputs:
-      mirror_tag:
-        description: Copy an existing Docker Hub version to GHCR
-        required: true
-        type: string
 
 jobs:
   build:
-    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.tag }}
@@ -27,26 +18,20 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Read and check the PostgreSQL version
         id: version
         env:
-          BASE_REF: ${{ github.base_ref }}
           REF_NAME: ${{ github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
         run: |
           version=$(tr -d '\r\n' < VERSION)
           [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]]
           major="${version%%.*}"
-          if [[ "$EVENT_NAME" == pull_request && "$BASE_REF" =~ ^[0-9]+$ ]]; then
-            major="$BASE_REF"
-          elif [[ "$EVENT_NAME" == push && "$REF_NAME" =~ ^v?([0-9]+)\.[0-9]+$ ]]; then
-            major="${BASH_REMATCH[1]}"
-          fi
-          if [[ "$version" != "$major".* ]]; then
-            echo "::error::VERSION $version does not belong to major branch $major"
-            exit 1
-          fi
+          test "$(sed -n 's/^ARG PG_VERSION=//p' Dockerfile)" = "$major"
+          git fetch --no-tags origin "refs/heads/$major"
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
           if [[ "$GITHUB_EVENT_NAME" == push && "${GITHUB_REF_NAME#v}" != "$version" ]]; then
             echo "::error::Git tag $GITHUB_REF_NAME does not match VERSION ($version)"
             exit 1
@@ -91,6 +76,18 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.version=${{ steps.version.outputs.tag }}
 
+      - name: Verify both registry indexes before creating the release
+        env:
+          VERSION: ${{ steps.version.outputs.tag }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          for registry in docker.io ghcr.io; do
+            ref="$registry/huchengsheng/postgresql:$VERSION"
+            docker buildx imagetools inspect --raw "$ref" > index.json
+            test "sha256:$(sha256sum index.json | cut -d' ' -f1)" = "$DIGEST"
+            jq -e '[.manifests[].platform | select(.os=="linux") | .architecture] | sort == ["amd64","arm64"]' index.json
+          done
+
   release:
     if: github.event_name == 'push'
     needs: build
@@ -106,40 +103,15 @@ jobs:
           DIGEST: ${{ needs.build.outputs.digest }}
         run: |
           cat > notes.md <<EOF
-          PostgreSQL $VERSION，支持 Linux AMD64 和 ARM64。数据卷挂载在 `/var/lib/postgresql`。
+          PostgreSQL $VERSION，支持 Linux AMD64 和 ARM64。数据卷挂载在 \`/var/lib/postgresql\`。
 
-          ```sh
+          \`\`\`sh
           docker pull huchengsheng/postgresql:$VERSION
           docker pull ghcr.io/huchengsheng/postgresql:$VERSION
-          ```
+          \`\`\`
 
-          多架构镜像摘要为 `$DIGEST`。[部署说明](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/DOCKERHUB.md)
+          多架构镜像摘要为 \`$DIGEST\`。[部署说明](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/DOCKERHUB.md)
           EOF
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "PostgreSQL $VERSION" --notes-file notes.md
           fi
-
-  mirror:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    permissions:
-      packages: write
-    steps:
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Copy the published image index and all platforms
-        env:
-          TAG: ${{ inputs.mirror_tag }}
-        run: |
-          [[ "$TAG" =~ ^[0-9]+\.[0-9]+$ ]]
-          if ! command -v skopeo >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install -y skopeo
-          fi
-          skopeo copy --all --preserve-digests \
-            "docker://docker.io/huchengsheng/postgresql:$TAG" \
-            "docker://ghcr.io/huchengsheng/postgresql:$TAG"
