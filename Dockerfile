@@ -2,8 +2,10 @@ FROM ubuntu:noble-20261120.1
 
 LABEL maintainer="admin@hardcodes.cn"
 
+ARG PG_VERSION=18
+
 ENV PG_APP_HOME="/etc/docker-postgresql" \
-    PG_VERSION=18 \
+    PG_VERSION=${PG_VERSION} \
     PG_USER=postgres \
     PG_HOME=/var/lib/postgresql \
     PG_RUNDIR=/run/postgresql \
