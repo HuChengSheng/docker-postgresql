@@ -16,7 +16,7 @@ map_uidgid() {
   USERMAP_ORIG_GID=$(id -g ${PG_USER})
   USERMAP_GID=${USERMAP_GID:-${USERMAP_UID:-$USERMAP_ORIG_GID}}
   USERMAP_UID=${USERMAP_UID:-$USERMAP_ORIG_UID}
-  if [[ ${USERMAP_UID} != ${USERMAP_ORIG_UID} ]] || [[ ${USERMAP_GID} != ${USERMAP_ORIG_GID} ]]; then
+  if [[ ${USERMAP_UID} != "${USERMAP_ORIG_UID}" ]] || [[ ${USERMAP_GID} != "${USERMAP_ORIG_GID}" ]]; then
     echo "Adapting uid and gid for ${PG_USER}:${PG_USER} to $USERMAP_UID:$USERMAP_GID"
     groupmod -o -g ${USERMAP_GID} ${PG_USER}
     sed -i -e "s|:${USERMAP_ORIG_UID}:${USERMAP_GID}:|:${USERMAP_UID}:${USERMAP_GID}:|" /etc/passwd
@@ -63,7 +63,8 @@ set_postgresql_param() {
   local verbosity=${3:-verbose}
 
   if [[ -n ${value} ]]; then
-    local current=$(exec_as_postgres sed -n -e "s/^\(${key} = '\)\([^ ']*\)\(.*\)$/\2/p" ${PG_CONF})
+    local current
+    current=$(exec_as_postgres sed -n -e "s/^\(${key} = '\)\([^ ']*\)\(.*\)$/\2/p" ${PG_CONF})
     if [[ "${current}" != "${value}" ]]; then
       if [[ ${verbosity} == verbose ]]; then
         echo "‣ Setting postgresql.conf parameter: ${key} = '${value}'"
