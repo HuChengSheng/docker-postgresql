@@ -1,6 +1,7 @@
 # Changelog
 
 **19.0 (maintenance candidate)**
+- Preserve multi-word server options and verify TLS login, password rejection and interrupted-upgrade protection under emulation as well as on native hosts.
 - Keep Compose and examples on 19.0. Check the mounted cluster before changing ownership, retain the migration marker through the first clean stop, and preserve checksums on both sides of the PostgreSQL 18 default change.
 
 **9.6**
