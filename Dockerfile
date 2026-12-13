@@ -2,7 +2,7 @@ FROM ubuntu:noble-20261120.1
 
 LABEL maintainer="admin@hardcodes.cn"
 
-ARG PG_VERSION=18
+ARG PG_VERSION=19
 
 ENV PG_APP_HOME="/etc/docker-postgresql" \
     PG_VERSION=${PG_VERSION} \
