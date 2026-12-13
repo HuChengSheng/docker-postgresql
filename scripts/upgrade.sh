@@ -30,11 +30,15 @@ docker run --rm -v "$mount" "$@" "$image" bash -euc '
   sudo -u postgres "$bin/pg_ctl" -D "$dir" -w stop
   touch "$PG_HOME/$PG_VERSION.upgrade-in-progress"
 ' _ "$old"
-if docker run --rm -v "$mount" "$image"; then echo 'Unexpected restart with an upgrade marker' >&2; exit 1; fi
+if refusal=$(docker run --rm -v "$mount" "$image" 2>&1); then
+  echo 'Unexpected restart with an upgrade marker' >&2
+  exit 1
+fi
+[[ $refusal == *'Previous pg_upgrade did not finish'* ]] || { echo "$refusal" >&2; exit 1; }
 docker run --rm -v "$mount" "$image" bash -ec 'rm "$PG_HOME/$PG_VERSION.upgrade-in-progress"'
 docker run -d --name "$id" -v "$mount" "$@" "$image" >/dev/null
 for ((i=0;i<360;i++)); do
-  if docker exec "$id" sh -ec 'test "$(cat /proc/1/comm)" = postgres && pg_isready -q -U postgres' 2>/dev/null; then break; fi
+  if docker exec "$id" sh -ec 'test "$(head -n 1 "$PG_DATADIR/postmaster.pid")" = 1 && pg_isready -q -U postgres' 2>/dev/null; then break; fi
   if [[ $(docker inspect -f '{{.State.Running}}' "$id") != true ]]; then break; fi
   sleep 1
 done
