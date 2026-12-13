@@ -1,17 +1,17 @@
-# PostgreSQL 18.7
+# PostgreSQL 15.20
 
-`huchengsheng/postgresql:18.7` runs PostgreSQL on Ubuntu 24.04. The same tag supports Linux on x86-64 (`linux/amd64`) and ARM64 (`linux/arm64`). Docker selects the image for your platform.
+`huchengsheng/postgresql:15.20` runs PostgreSQL on Ubuntu 24.04. For local testing before publication, run `docker build -t huchengsheng/postgresql:15.20 .` in the 15 branch. Check [published tags](https://hub.docker.com/r/huchengsheng/postgresql/tags) before pulling.
 
 ## Quick start
 
 Run these commands to create a local database, keep its data in a named volume, and open a SQL session inside the container.
 
 ```sh
-docker run -d --name pg18 -v pg18-data:/var/lib/postgresql huchengsheng/postgresql:18.7
-docker exec -it pg18 psql -U postgres
+docker run -d --name pg15 -v pg15-data:/var/lib/postgresql huchengsheng/postgresql:15.20
+docker exec -it pg15 psql -U postgres
 ```
 
-Run `SELECT version();` to check the server version and `\q` to exit. When recreating the container, mount the same volume at `/var/lib/postgresql`. The PostgreSQL 18 cluster lives in `18/main` inside that volume.
+Run `SELECT version();` to check the server version and `\q` to exit. When recreating the container, mount the same volume at `/var/lib/postgresql`. The PostgreSQL 15 cluster lives in `15/main` inside that volume.
 
 ## Connect an application
 
@@ -25,3 +25,11 @@ To connect from the Docker host, supply `-p 127.0.0.1:5432:5432` when creating t
 | `PG_PASSWORD` | Set the password for the `postgres` superuser when initializing a new cluster. |
 
 The project README also includes examples for streaming replication, snapshots, and backups. [Source and configuration guide](https://github.com/HuChengSheng/docker-postgresql)
+
+## Upgrade safety
+
+Mount the **parent** volume at `/var/lib/postgresql`. A patch update reuses `15/main`. A missing target with an older cluster can start `pg_upgrade`. Stop all writers, verify a backup by restoring it separately, and rehearse major upgrades on a copy. The entrypoint installs the old PGDG server and client and matches the old checksum setting. Provide compatible extensions for both versions. Review custom configuration and authentication rules separately. Never copy old configuration files over the new defaults wholesale.
+
+If startup reports an unexpected version, an incomplete directory or `15.upgrade-in-progress`, stop retries. Preserve both directories and logs, check the mount and restore the verified backup to a clean volume before retrying. Never delete the marker to force startup.
+
+Review the [15.20 migration notes](https://www.postgresql.org/docs/15/release-15-20.html) for affected indexes requiring `REINDEX` and guidance on rebuilding C extensions.
