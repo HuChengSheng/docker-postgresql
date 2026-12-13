@@ -68,7 +68,16 @@ If the above recommendations do not help then [report your issue](../../issues/n
 
 Published version tags are available from Docker Hub as `huchengsheng/postgresql` and from GitHub Container Registry as `ghcr.io/huchengsheng/postgresql`. Both registries use the same tag for Linux AMD64 and ARM64.
 
-For maintainers, configure the repository Actions secret `DOCKERHUB_TOKEN` with a Docker Hub write token for `huchengsheng`. To publish a new PostgreSQL version, update and commit `VERSION`, then push a matching Git tag (for example `18.8` or `v18.8` for version 18.8). GitHub Actions builds both platforms, pushes the version tag to both registries, and creates a GitHub Release with pull commands and the image digest. The manual workflow copies an existing Docker Hub release to GHCR.
+Before tagging, compare the official release with the previous patch, review the Docker integration report, and run both tests on AMD64 and ARM64. Use an isolated Docker daemon with PGDG access. The upgrade test installs the preceding major in a disposable volume. It never needs an existing database volume.
+
+```sh
+image=huchengsheng/postgresql:18.7
+docker build -t "$image" .
+bash scripts/integration.sh "$image"
+bash scripts/upgrade.sh "$image"
+```
+
+Only push a matching version tag after all checks and restore rehearsals pass. The release workflow uses `DOCKERHUB_TOKEN` to publish to Docker Hub and mirrors the version on GHCR.
 
 Build the PostgreSQL 18.7 image from this checkout.
 
@@ -355,7 +364,13 @@ docker run --name postgresql -itd --restart always \
 
 ## Upgrading
 
-Back up the volume before upgrading. When upgrading from an earlier 18.x release, reuse the same volume. For a major upgrade, the entrypoint installs the old server binaries and runs `pg_upgrade`. Check extension compatibility first. See the [18.7 migration notes](https://www.postgresql.org/docs/18/release-18-7.html) for affected indexes and incremental backups.
+Mount the **parent** volume at `/var/lib/postgresql`. A patch update reuses `18/main`. A missing target with an older cluster can start `pg_upgrade`. Stop all writers, verify a backup by restoring it separately, and rehearse major upgrades on a copy. The entrypoint installs the old PGDG server and client and matches the old checksum setting. Provide compatible extensions for both versions. Review custom configuration and authentication rules separately. Never copy old configuration files over the new defaults wholesale.
+
+If startup reports an unexpected version, an incomplete directory or `18.upgrade-in-progress`, stop retries. Preserve both directories and logs, check the mount and restore the verified backup to a clean volume before retrying. Never delete the marker to force startup.
+
+Review the [18.7 migration notes](https://www.postgresql.org/docs/18/release-18-7.html) for affected indexes requiring `REINDEX` and guidance on rebuilding C extensions. Start a new full backup after updating. Older incremental backups may be corrupt.
+
+For a same-major patch only, follow these steps.
 
   1. Build the updated Docker image:
 

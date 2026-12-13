@@ -25,3 +25,11 @@ To connect from the Docker host, supply `-p 127.0.0.1:5432:5432` when creating t
 | `PG_PASSWORD` | Set the password for the `postgres` superuser when initializing a new cluster. |
 
 The project README also includes examples for streaming replication, snapshots, and backups. [Source and configuration guide](https://github.com/HuChengSheng/docker-postgresql)
+
+## Upgrade safety
+
+Mount the **parent** volume at `/var/lib/postgresql`. A patch update reuses `18/main`. A missing target with an older cluster can start `pg_upgrade`. Stop all writers, verify a backup by restoring it separately, and rehearse major upgrades on a copy. The entrypoint installs the old PGDG server and client and matches the old checksum setting. Provide compatible extensions for both versions. Review custom configuration and authentication rules separately. Never copy old configuration files over the new defaults wholesale.
+
+If startup reports an unexpected version, an incomplete directory or `18.upgrade-in-progress`, stop retries. Preserve both directories and logs, check the mount and restore the verified backup to a clean volume before retrying. Never delete the marker to force startup.
+
+Review the [18.7 migration notes](https://www.postgresql.org/docs/18/release-18-7.html) for affected indexes requiring `REINDEX` and guidance on rebuilding C extensions. Start a new full backup after updating. Older incremental backups may be corrupt.
