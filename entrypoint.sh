@@ -17,6 +17,7 @@ fi
 
 # default behaviour is to launch postgres
 if [[ -z ${1} ]]; then
+  validate_cluster
   map_uidgid
 
   create_datadir
