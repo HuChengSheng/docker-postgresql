@@ -1,5 +1,8 @@
 # Changelog
 
+**16.16 (maintenance candidate)**
+- Keep Compose and examples on 16.16. Check the mounted cluster before changing ownership, retain the migration marker through the first clean stop, and preserve checksums on both sides of the PostgreSQL 18 default change.
+
 **9.6**
 - postgresql: upgrade to 9.6
 - upgrade baseimage to sameersbn/ubuntu:14.04.20170110
