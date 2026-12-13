@@ -113,11 +113,24 @@ configure_hot_standby() {
   esac
 }
 
-initialize_database() {
-  if [[ -e ${PG_HOME}/${PG_VERSION}.upgrade-in-progress ]]; then
+validate_cluster() {
+  local marker="${PG_HOME}/${PG_VERSION}.upgrade-in-progress"
+  if [[ -e $marker ]]; then
     echo "Previous pg_upgrade did not finish. Inspect its logs and restore the backup before retrying." >&2
     return 1
   fi
+  if [[ -f ${PG_DATADIR}/PG_VERSION ]]; then
+    if [[ $(<"${PG_DATADIR}/PG_VERSION") != "${PG_VERSION}" ]]; then
+      echo "PG_VERSION does not match the target major. Check the mounted volume." >&2
+      return 1
+    fi
+  elif [[ -d ${PG_DATADIR} && -n $(find "${PG_DATADIR}" -mindepth 1 -maxdepth 1 -print -quit) ]]; then
+    echo "Nonempty target without PG_VERSION. Check the backup before retrying." >&2
+    return 1
+  fi
+}
+
+initialize_database() {
   if [[ ! -f ${PG_DATADIR}/PG_VERSION ]]; then
     case ${REPLICATION_MODE} in
       slave|snapshot|backup)
@@ -193,8 +206,14 @@ initialize_database() {
           PG_OLD_DATADIR=${PG_HOME}/${PG_OLD_VERSION}/main
           checksum_version=$(LC_ALL=C "${PG_OLD_BINDIR}/pg_controldata" "${PG_OLD_DATADIR}" | awk '/^Data page checksum version:/ {print $NF}')
           case ${checksum_version} in
-            0) initdb_options+=(--no-data-checksums) ;;
-            1) ;;
+            0)
+              # Before PostgreSQL 18, checksums are off by default and
+              # initdb does not accept --no-data-checksums.
+              if (( PG_VERSION >= 18 )); then
+                initdb_options+=(--no-data-checksums)
+              fi
+              ;;
+            1) initdb_options+=(--data-checksums) ;;
             *) echo "Cannot determine source data checksum setting." >&2; return 1 ;;
           esac
           touch "${PG_HOME}/${PG_VERSION}.upgrade-in-progress"
@@ -218,7 +237,8 @@ initialize_database() {
             -d ${PG_OLD_DATADIR} -D ${PG_DATADIR} \
             -o "-c config_file=${PG_OLD_CONF} --hba_file=${PG_OLD_HBA_CONF} --ident_file=${PG_OLD_IDENT_CONF}" \
             -O "-c config_file=${PG_CONF} --hba_file=${PG_HBA_CONF} --ident_file=${PG_IDENT_CONF}"
-          rm "${PG_HOME}/${PG_VERSION}.upgrade-in-progress"
+          # Clear the marker only after the upgraded server starts and stops cleanly.
+          upgrade_pending=true
           echo
         fi
         ;;
@@ -362,6 +382,7 @@ create_replication_user() {
 }
 
 configure_postgresql() {
+  local upgrade_pending=false
   initialize_database
   configure_recovery
   configure_ssl
@@ -372,7 +393,7 @@ configure_postgresql() {
   fi
 
   # start postgres server internally for the creation of users and databases
-  rm -rf ${PG_DATADIR}/postmaster.pid
+  # Let PostgreSQL check its own lock file, including stale PID handling.
   set_postgresql_param "listen_addresses" "127.0.0.1" quiet
   exec_as_postgres ${PG_BINDIR}/pg_ctl -D ${PG_DATADIR} -w start >/dev/null
 
@@ -382,6 +403,10 @@ configure_postgresql() {
 
   # stop the postgres server
   exec_as_postgres ${PG_BINDIR}/pg_ctl -D ${PG_DATADIR} -w stop >/dev/null
+
+  if [[ $upgrade_pending == true ]]; then
+    rm "${PG_HOME}/${PG_VERSION}.upgrade-in-progress"
+  fi
 
   # listen on all interfaces
   set_postgresql_param "listen_addresses" "*" quiet
