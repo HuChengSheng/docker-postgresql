@@ -6,7 +6,7 @@ on:
       - '[0-9]*'
       - 'v[0-9]*'
   pull_request:
-    branches: [master]
+    branches: [master, '15', '16', '17', '18', '19']
   workflow_dispatch:
     inputs:
       mirror_tag:
@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.tag }}
+      major: ${{ steps.version.outputs.major }}
       digest: ${{ steps.image.outputs.digest }}
     permissions:
       contents: read
@@ -29,13 +30,34 @@ jobs:
 
       - name: Read and check the PostgreSQL version
         id: version
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          version=$(cat VERSION)
+          version=$(tr -d '\r\n' < VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]]
+          major="${version%%.*}"
+          if [[ "$EVENT_NAME" == pull_request && "$BASE_REF" =~ ^[0-9]+$ ]]; then
+            major="$BASE_REF"
+          elif [[ "$EVENT_NAME" == push && "$REF_NAME" =~ ^v?([0-9]+)\.[0-9]+$ ]]; then
+            major="${BASH_REMATCH[1]}"
+          fi
+          if [[ "$version" != "$major".* ]]; then
+            echo "::error::VERSION $version does not belong to major branch $major"
+            exit 1
+          fi
           if [[ "$GITHUB_EVENT_NAME" == push && "${GITHUB_REF_NAME#v}" != "$version" ]]; then
             echo "::error::Git tag $GITHUB_REF_NAME does not match VERSION ($version)"
             exit 1
           fi
           echo "tag=$version" >> "$GITHUB_OUTPUT"
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
 
       - name: Log in to Docker Hub
         if: github.event_name == 'push'
@@ -52,11 +74,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
-      - uses: docker/setup-buildx-action@v4
-
       - name: Build both platforms and publish version tags
         id: image
         uses: docker/build-push-action@v7
@@ -64,6 +81,8 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name == 'push' }}
+          build-args: |
+            PG_VERSION=${{ steps.version.outputs.major }}
           tags: |
             docker.io/huchengsheng/postgresql:${{ steps.version.outputs.tag }}
             ghcr.io/huchengsheng/postgresql:${{ steps.version.outputs.tag }}
@@ -87,14 +106,14 @@ jobs:
           DIGEST: ${{ needs.build.outputs.digest }}
         run: |
           cat > notes.md <<EOF
-          PostgreSQL $VERSION，支持 Linux AMD64 和 ARM64。数据卷挂载在 \`/var/lib/postgresql\`。
+          PostgreSQL $VERSION，支持 Linux AMD64 和 ARM64。数据卷挂载在 `/var/lib/postgresql`。
 
-          \`\`\`sh
+          ```sh
           docker pull huchengsheng/postgresql:$VERSION
           docker pull ghcr.io/huchengsheng/postgresql:$VERSION
-          \`\`\`
+          ```
 
-          多架构镜像摘要为 \`$DIGEST\`。[部署说明](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/DOCKERHUB.md)
+          多架构镜像摘要为 `$DIGEST`。[部署说明](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/DOCKERHUB.md)
           EOF
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "PostgreSQL $VERSION" --notes-file notes.md
@@ -110,7 +129,7 @@ jobs:
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ github.token }}
 
       - name: Copy the published image index and all platforms
         env:
