@@ -7,16 +7,21 @@ source "${PG_APP_HOME}/functions"
 [[ ${DEBUG} == true ]] && set -x
 
 # allow arguments to be passed to postgres
+extra_args=()
 if [[ ${1:0:1} = '-' ]]; then
-  EXTRA_ARGS="$@"
+  extra_args=("$@")
   set --
-elif [[ ${1} == postgres || ${1} == $(command -v postgres) ]]; then
-  EXTRA_ARGS="${@:2}"
+elif [[ ${1} == postgres || ( -n ${1} && ${1} == "$(command -v postgres)" ) ]]; then
+  extra_args=("${@:2}")
   set --
+elif [[ -z ${1} && -n ${EXTRA_ARGS:-} ]]; then
+  # Preserve the original whitespace-separated environment option.
+  read -r -a extra_args <<< "$EXTRA_ARGS"
 fi
 
 # default behaviour is to launch postgres
 if [[ -z ${1} ]]; then
+  validate_cluster
   map_uidgid
 
   create_datadir
@@ -30,7 +35,7 @@ if [[ -z ${1} ]]; then
 
   echo "Starting PostgreSQL ${PG_VERSION}..."
   exec start-stop-daemon --start --chuid "${PG_USER}:${PG_USER}" \
-    --exec "${PG_BINDIR}/postgres" -- -D "${PG_DATADIR}" ${EXTRA_ARGS}
+    --exec "${PG_BINDIR}/postgres" -- -D "${PG_DATADIR}" "${extra_args[@]}"
 else
   exec "$@"
 fi
