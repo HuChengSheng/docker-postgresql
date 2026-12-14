@@ -1,5 +1,11 @@
 # PostgreSQL for AMD64 and ARM64
 
+[README](README.md) | [中文文档](README_zh.md)
+
+[Release checklist](maintenance/RELEASE.md) · Published versions [19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0) · [18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12) · [16.16](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16) · [15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20)
+
+The published `18.7` image predates the additional volume and upgrade guards, checksum handling and multi-word argument fixes in [PR #5](https://github.com/HuChengSheng/docker-postgresql/pull/5). These changes are on the [18 branch](https://github.com/HuChengSheng/docker-postgresql/tree/18) for a subsequent verified patch.
+
 Run PostgreSQL 18.7 on Ubuntu 24.04 with a persistent data volume and streaming replication. Docker selects the matching Linux image for an AMD64 or ARM64 host. Mount your volume at `/var/lib/postgresql` to keep the cluster when you recreate the container.
 
 ```sh
@@ -68,7 +74,7 @@ If the above recommendations do not help then [report your issue](../../issues/n
 
 Published version tags are available from Docker Hub as `huchengsheng/postgresql` and from GitHub Container Registry as `ghcr.io/huchengsheng/postgresql`. Both registries use the same tag for Linux AMD64 and ARM64.
 
-For maintainers, configure the repository Actions secret `DOCKERHUB_TOKEN` with a Docker Hub write token for `huchengsheng`. To publish a new PostgreSQL version, update and commit `VERSION`, then push a matching Git tag (for example `18.8` or `v18.8` for version 18.8). GitHub Actions builds both platforms, pushes the version tag to both registries, and creates a GitHub Release with pull commands and the image digest. The manual workflow copies an existing Docker Hub release to GHCR.
+Maintainers should follow the [release checklist](maintenance/RELEASE.md). Only a verified numeric tag triggers publication. Configure the repository secret `DOCKERHUB_TOKEN` for Docker Hub.
 
 Build the PostgreSQL 18.7 image from this checkout.
 
