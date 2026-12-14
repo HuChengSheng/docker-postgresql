@@ -16,6 +16,23 @@ docker pull ghcr.io/huchengsheng/postgresql:18.7
 
 [快速开始](#快速开始) · [18.7 发布说明](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [Docker Hub](https://hub.docker.com/r/huchengsheng/postgresql) · [GitHub Packages](https://github.com/users/HuChengSheng/packages/container/package/postgresql)
 
+## 接入 GitLab
+
+[GitLab 19.x 支持 PostgreSQL 17 和 18](https://docs.gitlab.com/install/requirements/#postgresql)。[GitLab Compose 配置](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) 搭配使用 `huchengsheng/postgresql:18.7` 与 [Redis 7.4.12](https://github.com/HuChengSheng/docker-redis/tree/7.4)。一套部署只需启动一次服务。本仓库的独立 Compose 配置会另建数据库，并向宿主机发布 `5432` 端口。
+
+GitLab 部署使用 `DB_HOST=postgresql`、`DB_PORT=5432`、`DB_USER=gitlab` 和 `DB_NAME=gitlabhq_production`。两个服务须设置相同的高强度 `DB_PASS`。数据库服务使用 `DB_EXTENSION=pg_trgm,btree_gist,amcheck` 和 `max_locks_per_transaction=128`。PostgreSQL 默认提供 `plpgsql`。
+
+仅授予数据库权限后，应用角色仍可能无法建表。GitLab Compose 文件通过 `post_start` 授权（需要 Compose 2.30 或更新版本）。单独部署时，请以管理员身份连接目标数据库，核对名称后在 `psql` 中执行下列命令。
+
+```sql
+\connect gitlabhq_production
+GRANT CREATE ON SCHEMA public TO gitlab;
+SELECT has_schema_privilege('gitlab', 'public', 'CREATE');
+SELECT extname FROM pg_extension ORDER BY extname;
+```
+
+保持挂载点为 `/var/lib/postgresql`。升级主版本前，先备份并在副本上验证恢复。切勿仅修改标签就让其他主版本直接使用现有卷。
+
 ## 目录
 
 - [简介](#简介)
