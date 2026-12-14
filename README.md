@@ -1,6 +1,15 @@
 # PostgreSQL for AMD64 and ARM64
 
-Run PostgreSQL 17.12 on Ubuntu 24.04 with a persistent data volume and streaming replication. Build this branch locally until the matching release appears in both registries.
+[README](README.md) | [中文文档](README_zh.md)
+
+[Release 17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12) · [Release checklist](maintenance/RELEASE.md)
+
+Run PostgreSQL 17.12 on Ubuntu 24.04 with a persistent data volume and streaming replication. Docker selects the Linux AMD64 or ARM64 image for your host.
+
+```sh
+docker pull huchengsheng/postgresql:17.12
+docker pull ghcr.io/huchengsheng/postgresql:17.12
+```
 
 [Quick start](#quickstart) · [Official release notes](https://www.postgresql.org/docs/17/release-17-12.html) · [Published releases](https://github.com/HuChengSheng/docker-postgresql/releases)
 
