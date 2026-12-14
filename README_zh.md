@@ -13,6 +13,10 @@ docker pull ghcr.io/huchengsheng/postgresql:15.20
 
 [快速开始](#快速开始) · [官方发布说明](https://www.postgresql.org/docs/15/release-15-20.html) · [已发布版本](https://github.com/HuChengSheng/docker-postgresql/releases)
 
+## 接入 GitLab
+
+**本系列超出 GitLab 19.x 的支持范围。** 请使用 [17 分支](https://github.com/HuChengSheng/docker-postgresql/tree/17) 或 [18 分支](https://github.com/HuChengSheng/docker-postgresql/tree/18) 及兼容的数据集群。切勿原地降级数据目录或仅靠切换标签更换主版本。
+
 ## 目录
 
 - [简介](#简介)
