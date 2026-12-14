@@ -13,6 +13,23 @@ docker pull ghcr.io/huchengsheng/postgresql:17.12
 
 [Quick start](#quickstart) · [Official release notes](https://www.postgresql.org/docs/17/release-17-12.html) · [Published releases](https://github.com/HuChengSheng/docker-postgresql/releases)
 
+## Use with GitLab
+
+[GitLab 19.x supports PostgreSQL 17 and 18](https://docs.gitlab.com/install/requirements/#postgresql). The [GitLab Compose stack](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) pairs `huchengsheng/postgresql:18.7` with [Redis 7.4.12](https://github.com/HuChengSheng/docker-redis/tree/7.4). Use a single stack. Starting this repository's standalone Compose file creates a separate database and publishes port `5432` on the host.
+
+The GitLab stack uses `DB_HOST=postgresql`, `DB_PORT=5432`, `DB_USER=gitlab` and `DB_NAME=gitlabhq_production`. Set the same strong `DB_PASS` on both services. On the database service use `DB_EXTENSION=pg_trgm,btree_gist,amcheck` and `max_locks_per_transaction=128`. PostgreSQL includes `plpgsql` by default.
+
+A database grant alone may leave the role unable to create tables. The GitLab Compose file grants this permission through `post_start` (Compose 2.30 or later). For a separate installation, connect to the target database as an administrator, check the names and run the following in `psql`.
+
+```sql
+\connect gitlabhq_production
+GRANT CREATE ON SCHEMA public TO gitlab;
+SELECT has_schema_privilege('gitlab', 'public', 'CREATE');
+SELECT extname FROM pg_extension ORDER BY extname;
+```
+
+Keep the mount at `/var/lib/postgresql`. Back up and test a restore on a copy before any major upgrade. Never switch the existing volume to a different major by changing the tag alone.
+
 ## Contents
 
 - [Introduction](#introduction)
