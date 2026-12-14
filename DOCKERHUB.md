@@ -1,6 +1,6 @@
 # PostgreSQL 17.12
 
-`huchengsheng/postgresql:17.12` runs PostgreSQL on Ubuntu 24.04. For local testing before publication, run `docker build -t huchengsheng/postgresql:17.12 .` in the 17 branch. Check [published tags](https://hub.docker.com/r/huchengsheng/postgresql/tags) before pulling.
+`huchengsheng/postgresql:17.12` runs PostgreSQL on Ubuntu 24.04. Docker selects Linux AMD64 or ARM64. [Release notes](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12)
 
 ## Quick start
 
