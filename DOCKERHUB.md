@@ -1,6 +1,6 @@
 # PostgreSQL 16.16
 
-`huchengsheng/postgresql:16.16` runs PostgreSQL on Ubuntu 24.04. For local testing before publication, run `docker build -t huchengsheng/postgresql:16.16 .` in the 16 branch. Check [published tags](https://hub.docker.com/r/huchengsheng/postgresql/tags) before pulling.
+`huchengsheng/postgresql:16.16` runs PostgreSQL on Ubuntu 24.04. Docker selects Linux AMD64 or ARM64. [Release notes](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16)
 
 ## Quick start
 
