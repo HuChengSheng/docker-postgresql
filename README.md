@@ -1,6 +1,15 @@
 # PostgreSQL for AMD64 and ARM64
 
-Run PostgreSQL 19.0 on Ubuntu 24.04 with a persistent data volume and streaming replication. Build this branch locally until the matching release appears in both registries.
+[README](README.md) | [中文文档](README_zh.md)
+
+[Release 19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0) · [Release checklist](maintenance/RELEASE.md)
+
+Run PostgreSQL 19.0 on Ubuntu 24.04 with a persistent data volume and streaming replication. Docker selects the Linux AMD64 or ARM64 image for your host.
+
+```sh
+docker pull huchengsheng/postgresql:19.0
+docker pull ghcr.io/huchengsheng/postgresql:19.0
+```
 
 [Quick start](#quickstart) · [Official release notes](https://www.postgresql.org/docs/19/release-19.html) · [Published releases](https://github.com/HuChengSheng/docker-postgresql/releases)
 
