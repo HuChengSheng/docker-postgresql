@@ -13,6 +13,10 @@ docker pull ghcr.io/huchengsheng/postgresql:16.16
 
 [Quick start](#quickstart) · [Official release notes](https://www.postgresql.org/docs/16/release-16-16.html) · [Published releases](https://github.com/HuChengSheng/docker-postgresql/releases)
 
+## Use with GitLab
+
+**This series is outside the GitLab 19.x support range.** Use the [17 branch](https://github.com/HuChengSheng/docker-postgresql/tree/17) or [18 branch](https://github.com/HuChengSheng/docker-postgresql/tree/18) with a compatible cluster. Never downgrade an existing data directory or change major versions by switching tags.
+
 ## Contents
 
 - [Introduction](#introduction)
