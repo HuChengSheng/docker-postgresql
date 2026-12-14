@@ -1,6 +1,15 @@
 # PostgreSQL for AMD64 and ARM64
 
-Run PostgreSQL 15.20 on Ubuntu 24.04 with a persistent data volume and streaming replication. Build this branch locally until the matching release appears in both registries.
+[README](README.md) | [中文文档](README_zh.md)
+
+[Release 15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20) · [Release checklist](maintenance/RELEASE.md)
+
+Run PostgreSQL 15.20 on Ubuntu 24.04 with a persistent data volume and streaming replication. Docker selects the Linux AMD64 or ARM64 image for your host.
+
+```sh
+docker pull huchengsheng/postgresql:15.20
+docker pull ghcr.io/huchengsheng/postgresql:15.20
+```
 
 [Quick start](#quickstart) · [Official release notes](https://www.postgresql.org/docs/15/release-15-20.html) · [Published releases](https://github.com/HuChengSheng/docker-postgresql/releases)
 
