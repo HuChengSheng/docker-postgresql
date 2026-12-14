@@ -1,5 +1,11 @@
 # PostgreSQL for AMD64 and ARM64
 
+[README](README.md) | [中文文档](README_zh.md)
+
+[Release 18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [Release checklist](maintenance/RELEASE.md)
+
+The published `18.7` image predates the additional volume and upgrade guards, checksum handling and multi-word argument fixes in [PR #5](https://github.com/HuChengSheng/docker-postgresql/pull/5). These changes are on the [18 branch](https://github.com/HuChengSheng/docker-postgresql/tree/18) for a subsequent verified patch.
+
 Run PostgreSQL 18.7 on Ubuntu 24.04 with a persistent data volume and streaming replication. Docker selects the matching Linux image for an AMD64 or ARM64 host. Mount your volume at `/var/lib/postgresql` to keep the cluster when you recreate the container.
 
 ```sh
