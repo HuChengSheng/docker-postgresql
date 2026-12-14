@@ -98,6 +98,10 @@ Check application tables and row counts in the restored database. Store the arch
 - **Connection refused** — Check `docker compose ps` and `docker compose logs db`. Verify that the client uses the correct host and port for its network.
 - **Permission denied for schema public** — Check schema privileges in the target database with `\dn+`. Database access and schema creation are separate grants.
 
+## GitLab deployment
+
+[GitLab 19.x](https://docs.gitlab.com/install/requirements/#postgresql) supports PostgreSQL 17 and 18. Its [Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) pairs `huchengsheng/postgresql:18.7` with `huchengsheng/redis:7.4.12` on a private network. For a separate deployment, use `DB_EXTENSION=pg_trgm,btree_gist,amcheck`, verify `plpgsql` and grant the application role permission to create objects in the public schema. [Connection and privilege checks](https://github.com/HuChengSheng/docker-postgresql/blob/master/README.md#use-with-gitlab)
+
 ## Project links
 
 [Dockerfile](https://github.com/HuChengSheng/docker-postgresql/blob/master/Dockerfile) · [Compose example](https://github.com/HuChengSheng/docker-postgresql/blob/master/docker-compose.yml) · [GitHub Packages](https://github.com/HuChengSheng/docker-postgresql/pkgs/container/postgresql) · [PostgreSQL source](https://github.com/postgres/postgres) · [PostgreSQL manuals](https://www.postgresql.org/docs/) · [GitLab integration](https://github.com/HuChengSheng/docker-gitlab)
