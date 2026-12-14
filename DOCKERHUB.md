@@ -1,6 +1,6 @@
 # PostgreSQL 15.20
 
-`huchengsheng/postgresql:15.20` runs PostgreSQL on Ubuntu 24.04. For local testing before publication, run `docker build -t huchengsheng/postgresql:15.20 .` in the 15 branch. Check [published tags](https://hub.docker.com/r/huchengsheng/postgresql/tags) before pulling.
+`huchengsheng/postgresql:15.20` runs PostgreSQL on Ubuntu 24.04. Docker selects Linux AMD64 or ARM64. [Release notes](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20)
 
 ## Quick start
 

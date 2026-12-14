@@ -1,48 +1,26 @@
-#!/usr/bin/env sh
+#!/usr/bin/env bash
+# Render from the checked-out version. Never execute Markdown as shell code.
+set -euo pipefail
+version=${GIT_TAG:-${1:-}}
+digest=${DIGEST:-${2:-}}
+[[ $version =~ ^[1-9][0-9]*\.(0|[1-9][0-9]*)$ && $version == "$(cat VERSION)" ]] || exit 1
+[[ $digest =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
+series=${version%.*}
+base="https://github.com/HuChengSheng/docker-postgresql/blob/$version"
+printf 'PostgreSQL **%s** runs on Linux AMD64 and ARM64.\n\n' "$version"
+cat "maintenance/releases/$version.md"
+cat <<END
 
-RELEASE=${GIT_TAG:-$1}
+## Pull the image
 
-if [ -z "${RELEASE}" ]; then
-  echo "Usage:"
-  echo "./scripts/release-notes.sh v0.1.0"
-  exit 1
-fi
+\`\`\`sh
+docker pull huchengsheng/postgresql:$version
+docker pull ghcr.io/huchengsheng/postgresql:$version
+\`\`\`
 
-if ! git rev-list ${RELEASE} >/dev/null 2>&1; then
-  echo "${RELEASE} does not exist"
-  exit
-fi
+Both registries serve the same image index, \`$digest\`.
 
-PREV_RELEASE=${PREV_RELEASE:-$(git describe --tags --abbrev=0 ${RELEASE}^)}
-PREV_RELEASE=${PREV_RELEASE:-$(git rev-list --max-parents=0 ${RELEASE}^)}
-NOTABLE_CHANGES=$(git cat-file -p ${RELEASE} | sed '/-----BEGIN PGP SIGNATURE-----/,//d' | tail -n +6)
-CHANGELOG=$(git log --no-merges --pretty=format:'- [%h] %s (%aN)' ${PREV_RELEASE}..${RELEASE})
-if [ $? -ne 0 ]; then
-  echo "Error creating changelog"
-  exit 1
-fi
+Keep the parent volume mounted at \`/var/lib/postgresql\`. Back up and test a restore before upgrading. Review the [major upgrade guide](https://www.postgresql.org/docs/current/upgrading.html) before changing major versions.
 
-cat <<EOF
-${NOTABLE_CHANGES}
-
-## Docker Images for huchengsheng/postgresql:${RELEASE}
-
-- [docker.io](https://hub.docker.com/r/huchengsheng/postgresql/tags)
-- [GitHub Container Registry](https://github.com/users/HuChengSheng/packages/container/package/postgresql)
-
-## Installation
-
-For installation and usage instructions please refer to the [README](https://github.com/sameersbn/docker-postgresql/blob/${RELEASE}/README.md)
-
-## Contributing
-
-If you find this image useful here's how you can help:
-
-- Send a Pull Request with your awesome new features and bug fixes
-- Be a part of the community and help resolve [issues](https://github.com/sameersbn/docker-postgresql/issues)
-- Support the development of this image with a [donation](http://www.damagehead.com/donate/)
-
-## Changelog
-
-${CHANGELOG}
-EOF
+[Deployment guide]($base/README.md) · [Validation report]($base/maintenance/reports/$series/$version.md)
+END
