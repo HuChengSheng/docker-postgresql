@@ -2,6 +2,8 @@
 
 `huchengsheng/postgresql:16.16` runs PostgreSQL on Ubuntu 24.04. Docker selects Linux AMD64 or ARM64. [Release notes](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16)
 
+GitLab 19.x supports PostgreSQL 17 and 18. The [GitLab Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) pairs PostgreSQL 18.7 with Redis 7.4.12. This series is outside the supported range for GitLab 19.x. Keep existing data on its matching major until you have tested a migration.
+
 ## Quick start
 
 Run these commands to create a local database, keep its data in a named volume, and open a SQL session inside the container.
