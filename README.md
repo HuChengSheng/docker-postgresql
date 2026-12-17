@@ -2,7 +2,7 @@
 
 [README](README.md) | [中文文档](README_zh.md)
 
-[Release checklist](maintenance/RELEASE.md) · Published versions [19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0) · [18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12) · [16.16](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16) · [15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20)
+[Release checklist](maintenance/RELEASE.md) · [Changelog](Changelog.md) · Published versions [19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0) · [18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12) · [16.16](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16) · [15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20)
 
 The published `18.7` image predates the additional volume and upgrade guards, checksum handling and multi-word argument fixes in [PR #5](https://github.com/HuChengSheng/docker-postgresql/pull/5). These changes are on the [18 branch](https://github.com/HuChengSheng/docker-postgresql/tree/18) for a subsequent verified patch.
 
@@ -18,7 +18,7 @@ docker pull ghcr.io/huchengsheng/postgresql:18.7
 
 ## Use with GitLab
 
-[GitLab 19.x supports PostgreSQL 17 and 18](https://docs.gitlab.com/install/requirements/#postgresql). The [GitLab Compose stack](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) pairs `huchengsheng/postgresql:18.7` with [Redis 7.4.12](https://github.com/HuChengSheng/docker-redis/tree/7.4). Use a single stack. Starting this repository's standalone Compose file creates a separate database and publishes port `5432` on the host.
+[GitLab 19.x supports PostgreSQL 17 and 18](https://docs.gitlab.com/install/requirements/#postgresql). The [GitLab Compose stack](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/docker-compose.yml) pairs `huchengsheng/postgresql:18.7` with [Redis 7.4.12](https://github.com/HuChengSheng/docker-redis/tree/7.4). Use a single stack. Starting this repository's standalone Compose file creates a separate database and publishes port `5432` on the host.
 
 The GitLab stack uses `DB_HOST=postgresql`, `DB_PORT=5432`, `DB_USER=gitlab` and `DB_NAME=gitlabhq_production`. Set the same strong `DB_PASS` on both services. On the database service use `DB_EXTENSION=pg_trgm,btree_gist,amcheck` and `max_locks_per_transaction=128`. PostgreSQL includes `plpgsql` by default.
 

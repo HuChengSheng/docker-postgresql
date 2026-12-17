@@ -2,7 +2,7 @@
 
 [README](README.md) | [中文文档](README_zh.md)
 
-[发布检查清单](maintenance/RELEASE.md) · 已发布版本 [19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0) · [18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12) · [16.16](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16) · [15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20)
+[发布检查清单](maintenance/RELEASE.md) · [更新日志](Changelog.md) · 已发布版本 [19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0) · [18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12) · [16.16](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16) · [15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20)
 
 已发布的 `18.7` 镜像尚未包含 [PR #5](https://github.com/HuChengSheng/docker-postgresql/pull/5) 中新增的数据卷和升级保护、校验和处理以及带空格参数的修复。这些改动已合入 [18 分支](https://github.com/HuChengSheng/docker-postgresql/tree/18)，将在后续通过验证的补丁版本中发布。
 
@@ -18,7 +18,7 @@ docker pull ghcr.io/huchengsheng/postgresql:18.7
 
 ## 接入 GitLab
 
-[GitLab 19.x 支持 PostgreSQL 17 和 18](https://docs.gitlab.com/install/requirements/#postgresql)。[GitLab Compose 配置](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) 搭配使用 `huchengsheng/postgresql:18.7` 与 [Redis 7.4.12](https://github.com/HuChengSheng/docker-redis/tree/7.4)。一套部署只需启动一次服务。本仓库的独立 Compose 配置会另建数据库，并向宿主机发布 `5432` 端口。
+[GitLab 19.x 支持 PostgreSQL 17 和 18](https://docs.gitlab.com/install/requirements/#postgresql)。[GitLab Compose 配置](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/docker-compose.yml) 搭配使用 `huchengsheng/postgresql:18.7` 与 [Redis 7.4.12](https://github.com/HuChengSheng/docker-redis/tree/7.4)。一套部署只需启动一次服务。本仓库的独立 Compose 配置会另建数据库，并向宿主机发布 `5432` 端口。
 
 GitLab 部署使用 `DB_HOST=postgresql`、`DB_PORT=5432`、`DB_USER=gitlab` 和 `DB_NAME=gitlabhq_production`。两个服务须设置相同的高强度 `DB_PASS`。数据库服务使用 `DB_EXTENSION=pg_trgm,btree_gist,amcheck` 和 `max_locks_per_transaction=128`。PostgreSQL 默认提供 `plpgsql`。
 
