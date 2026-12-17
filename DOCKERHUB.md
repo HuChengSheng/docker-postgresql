@@ -8,6 +8,8 @@ Run a PostgreSQL server with a persistent cluster, create application roles and 
 
 Published multi-platform tags include [15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20), [16.16](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16), [17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12), [18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) and [19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0). Pin a patch tag that your application supports. The companion GitLab 19 Compose stack uses **18.7**.
 
+The published 18.7 image predates the argument handling, data directory checks and checksum fixes in [PR #5](https://github.com/HuChengSheng/docker-postgresql/pull/5). These changes are on the 18 branch only. Test upgrades on a restored copy first.
+
 ```sh
 docker pull huchengsheng/postgresql:18.7
 ```
@@ -100,7 +102,7 @@ Check application tables and row counts in the restored database. Store the arch
 
 ## GitLab deployment
 
-[GitLab 19.x](https://docs.gitlab.com/install/requirements/#postgresql) supports PostgreSQL 17 and 18. Its [Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/master/docker-compose.yml) pairs `huchengsheng/postgresql:18.7` with `huchengsheng/redis:7.4.12` on a private network. For a separate deployment, use `DB_EXTENSION=pg_trgm,btree_gist,amcheck`, verify `plpgsql` and grant the application role permission to create objects in the public schema. [Connection and privilege checks](https://github.com/HuChengSheng/docker-postgresql/blob/master/README.md#use-with-gitlab)
+[GitLab 19.x](https://docs.gitlab.com/install/requirements/#postgresql) supports PostgreSQL 17 and 18. The [GitLab 19.6.4 Compose file](https://github.com/HuChengSheng/docker-gitlab/blob/19.6.4/docker-compose.yml) pairs `huchengsheng/postgresql:18.7` with `huchengsheng/redis:7.4.12` on a private network. For a separate deployment, use `DB_EXTENSION=pg_trgm,btree_gist,amcheck`, verify `plpgsql` and grant the application role permission to create objects in the public schema. [Connection and privilege checks](https://github.com/HuChengSheng/docker-postgresql/blob/master/README.md#use-with-gitlab)
 
 ## Project links
 
