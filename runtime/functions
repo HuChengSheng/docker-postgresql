@@ -220,12 +220,14 @@ initialize_database() {
           touch "${PG_HOME}/${PG_VERSION}.upgrade-in-progress"
         fi
 
-        if [[ -n $PG_PASSWORD ]]; then
-          echo "${PG_PASSWORD}" > /tmp/pwfile
-        fi
-
-        exec_as_postgres ${PG_BINDIR}/initdb --pgdata=${PG_DATADIR} \
-          "${initdb_options[@]}" --username=${PG_USER} --encoding=unicode --auth=trust ${PG_PASSWORD:+--pwfile=/tmp/pwfile} >/dev/null
+        # Create the pipe after sudo switches users so initdb can read it.
+        exec_as_postgres bash -c '
+          if [[ -n $PG_PASSWORD ]]; then
+            exec "$@" --pwfile=<(printf "%s\n" "$PG_PASSWORD")
+          fi
+          exec "$@"
+        ' initdb "${PG_BINDIR}/initdb" --pgdata="${PG_DATADIR}" \
+          "${initdb_options[@]}" --username="${PG_USER}" --encoding=unicode --auth=trust >/dev/null
 
         if [[ -n ${PG_OLD_VERSION} ]]; then
           PG_OLD_CONF=${PG_OLD_DATADIR}/postgresql.conf
