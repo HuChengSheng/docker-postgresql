@@ -1,6 +1,6 @@
 # 适用于 AMD64 和 ARM64 的 PostgreSQL 镜像
 
-[README](README.md) | [中文文档](README_zh.md)
+[README](README.md) | [中文文档](README_zh.md) · [安全政策与私密漏洞报告](SECURITY.md)
 
 [发布检查清单](maintenance/RELEASE.md) · [更新日志](Changelog.md) · 已发布版本 [19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0) · [18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12) · [16.16](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16) · [15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20)
 
@@ -77,7 +77,7 @@ PostgreSQL 是一种对象关系型数据库管理系统（ORDBMS），注重可
 
 报告问题前，请先尝试升级到最新版本的 Docker，确认问题是否已解决。具体步骤见 Docker [安装指南](https://docs.docker.com/installation)。
 
-如果使用 SELinux，可在隔离测试环境中用 `setenforce 0` 临时切换到宽容模式，检查问题是否与策略有关。排查后请恢复原有模式。
+遇到 SELinux 访问错误时，请在强制模式下检查审计日志和挂载目录的安全标签。
 
 如果以上方法无效，请[提交问题](../../issues/new)，并提供以下信息。
 

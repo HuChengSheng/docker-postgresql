@@ -1,6 +1,6 @@
 # PostgreSQL for AMD64 and ARM64
 
-[README](README.md) | [中文文档](README_zh.md)
+[README](README.md) | [中文文档](README_zh.md) · [Security policy](SECURITY.md)
 
 [Release checklist](maintenance/RELEASE.md) · [Changelog](Changelog.md) · Published versions [19.0](https://github.com/HuChengSheng/docker-postgresql/releases/tag/19.0) · [18.7](https://github.com/HuChengSheng/docker-postgresql/releases/tag/18.7) · [17.12](https://github.com/HuChengSheng/docker-postgresql/releases/tag/17.12) · [16.16](https://github.com/HuChengSheng/docker-postgresql/releases/tag/16.16) · [15.20](https://github.com/HuChengSheng/docker-postgresql/releases/tag/15.20)
 
@@ -77,7 +77,7 @@ If you find this image useful here's how you can help:
 
 Before reporting your issue please try updating Docker to the latest version and check if it resolves the issue. Refer to the Docker [installation guide](https://docs.docker.com/installation) for instructions.
 
-SELinux users should try disabling SELinux using the command `setenforce 0` to see if it resolves the issue.
+For SELinux access errors, check the audit log and the labels on the mounted data directory while keeping enforcement enabled.
 
 If the above recommendations do not help then [report your issue](../../issues/new) along with the following information:
 
